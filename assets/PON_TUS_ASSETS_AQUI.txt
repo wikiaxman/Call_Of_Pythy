@@ -1,0 +1,14 @@
+Copia aqui los archivos de la carpeta 'assets' de tu repo Python:
+
+  zombie_face_male.png
+  zombie_face_female.png
+  player.png
+  Gun.png
+  Game_machine_gun.ogg
+  Gun_shot.ogg
+  shotgun_echo.ogg
+  Graveyard_Shift.ogg
+  Zombie_Killed.ogg
+
+Deben llamarse EXACTAMENTE igual (mismas mayusculas/minusculas).
+Luego borra este .txt (opcional, no molesta si lo dejas).

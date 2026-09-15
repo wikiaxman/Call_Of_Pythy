@@ -2,6 +2,38 @@
 import os
 import shutil
 
+# Comprehensive exclusions list: blocks all unnecessary packages in the environment
+# to keep the compiled executable lightweight, fast, and free of bloat.
+EXCLUDED_MODULES = [
+    # 1. Jupyter / IPython / Spyder ecosystem
+    'IPython', 'ipykernel', 'ipython_pygments_lexers', 'jupyter_client',
+    'jupyter_core', 'spyder_kernels', 'prompt_toolkit', 'traitlets',
+    'debugpy', 'asttokens', 'executing', 'pure_eval', 'stack_data',
+    'jedi', 'parso', 'tornado', 'zmq', 'pyzmq', 'jinja2', 'markupsafe',
+    'pygments', 'Pygments', 'matplotlib_inline', 'comm', 'nest_asyncio',
+    'colorama', 'colorlog', 'wcwidth', 'notebook', 'spyder',
+
+    # 2. Alternative graphics, GUI & audio/input engines
+    'raylib', 'pyglet', 'synthesizer', 'altgraph', 'pyfiglet', 'pynput',
+    'PIL', 'pillow', 'tkinter', 'Tkinter', 'PyQt5', 'PySide6', 'PyQt6', 'PySide2',
+
+    # 3. 3D modeling, geometry, math & data science
+    'scipy', 'numba', 'llvmlite', 'trimesh', 'mendeleev', 'pycollada',
+    'shapely', 'manifold3d', 'lxml', 'embreex', 'mapbox_earcut',
+    'networkx', 'rtree', 'svg.path', 'svg', 'vhacdx', 'xxhash', 'numpy',
+    'pandas', 'matplotlib', 'astropy', 'dask', 'bokeh', 'streamlit',
+
+    # 4. Networking, HTTP, async & schema validation
+    'anyio', 'h11', 'httpcore', 'httpx', 'idna', 'charset_normalizer',
+    'certifi', 'pydantic', 'pydantic_core', 'jsonschema',
+    'jsonschema_specifications', 'referencing', 'rpds', 'rpds_py', 'attrs',
+
+    # 5. System utilities, packaging tools & redundant dependencies
+    'psutil', 'cloudpickle', 'decorator', 'Deprecated', 'packaging',
+    'platformdirs', 'dateutil', 'python_dateutil', 'six', 'typing_inspection',
+    'cffi', 'pycparser', 'docutils', 'sphinx', 'sqlalchemy', 'setuptools', 'wheel', 'pip'
+]
+
 a = Analysis(
     ['Call_Of_Pythy.py'],
     pathex=[],
@@ -11,7 +43,7 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=['matplotlib', 'scipy', 'pandas', 'numpy', 'docutils', 'jinja2', 'sphinx', 'notebook', 'spyder', 'PyQt5', 'PySide6', 'sqlalchemy', 'lxml', 'astropy', 'dask', 'bokeh', 'streamlit'],
+    excludes=EXCLUDED_MODULES,
     noarchive=False,
     optimize=0,
 )

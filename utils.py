@@ -11,7 +11,7 @@ import random
 import io
 import sys
 import os
-
+pygame.init()
 
 # ---------------------------------------------------------------------------
 # Ruta base: funciona tanto en Spyder como en ejecutable PyInstaller one-file
@@ -30,34 +30,39 @@ ASSETS_DIR = os.path.join(BASE_DIR, 'assets')
 # ---------------------------------------------------------------------------
 # Geometría / Vectores
 # ---------------------------------------------------------------------------
-
-def rotate(center, angle, hypotenuse):
+def rotate(center, angle, length):
     rad = math.radians(angle)
-    x = center[0] + math.sin(rad) * hypotenuse
-    y = center[1] - math.cos(rad) * hypotenuse
-    return (x, y)
+    x = center[0] + math.sin(rad) * length
+    y = center[1] - math.cos(rad) * length
+    return [x, y]
 
 
 def move(point, movement, angle):
     rad = math.radians(angle)
     x = point[0] + movement * math.sin(rad)
     y = point[1] - movement * math.cos(rad)
-    return (x, y)
+    return [x, y]
 
 
 def chase(target_pos, entity_pos, movement):
     dx = target_pos[0] - entity_pos[0]
     dy = target_pos[1] - entity_pos[1]
     dist = math.hypot(dx, dy)
-    if dist == 0:
+    if dist <= 1:
         return entity_pos
     return (entity_pos[0] + (dx / dist) * movement,
             entity_pos[1] + (dy / dist) * movement)
 
-
 def two_points_distance(p1, p2):
     return math.hypot(p1[0] - p2[0], p1[1] - p2[1])
 
+def out_of_range(position, limit_x, limit_y):
+    right = position[0] > limit_x
+    left = position[0] < 0
+    top = position[1] > limit_y
+    bottom = position[1] < 0
+    limits = [right, left, top, bottom]
+    return any(limits)
 
 def distance_trigger(target_pos, entity_pos, trigger_distance):
     return two_points_distance(target_pos, entity_pos) < trigger_distance
@@ -68,15 +73,6 @@ def angle_changed(entity, target):
     if dist == 0:
         return 0
     return math.degrees((target[0] - entity[0]) / dist)
-
-
-def rotate_point(center, point, angle):
-    rad = math.radians(angle)
-    ox, oy = center
-    px, py = point
-    qx = ox + math.cos(rad) * (px - ox) - math.sin(rad) * (py - oy)
-    qy = oy + math.sin(rad) * (px - ox) + math.cos(rad) * (py - oy)
-    return (qx, qy)
 
 
 # ---------------------------------------------------------------------------
