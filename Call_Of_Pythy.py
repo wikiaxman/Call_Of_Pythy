@@ -4,7 +4,6 @@ Call_Of_Pythy.py
 Main game loop — assembles environment, input handling and entity updates.
 Compatible with Spyder and PyInstaller one-file builds.
 """
-from settings import active_bullets
 import pygame
 import random
 import sys
@@ -164,7 +163,9 @@ while not game_over:
     frame = (end - start)/1e6
 
 active_bullets.clear()
-print(f"There were {len(enemies)} enemies in the screen befre closing")
+print(f"The run time was: {1e3/frame} frames per second")
+print(f"There were {len(enemies)} enemies in the screen before closing")
 for item in player.__dict__.items():
     print(item)
 enemies.clear()
+pygame.quit()
