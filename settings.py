@@ -6,7 +6,7 @@ Centralized configuration file for environmental and gameplay variables.
 """
 
 # --- Environment Configurations ---
-WIDTH, HEIGHT = 720, 720
+WIDTH, HEIGHT = 960, 720
 FPS = 0  # 0 = uncapped
 
 # --- Color Palette (RGB) ---
@@ -25,7 +25,8 @@ SKINS = [[141, 85, 36], [198, 134, 66], [224, 172, 105], [241, 194, 125], [255, 
 SKIN_COLORS = [tuple(s) for s in SKINS]
 
 # --- Gameplay Parameters ---
-fontsize = 20
+fontsize = 14
+fontsize2= 18
 size     = 25
 
 # --- Enemy Configurations ---

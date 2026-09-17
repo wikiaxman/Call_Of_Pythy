@@ -43,7 +43,6 @@ def move(point, movement, angle):
     y = point[1] - movement * math.cos(rad)
     return [x, y]
 
-
 def chase(target_pos, entity_pos, movement):
     dx = target_pos[0] - entity_pos[0]
     dy = target_pos[1] - entity_pos[1]
@@ -100,15 +99,13 @@ def cargar_imagen(nombre_archivo):
 # ---------------------------------------------------------------------------
 
 auto_fire         = cargar_sonido('Game_machine_gun.ogg')
-auto_fire_playing = False
 auto_fire.set_volume(0.6)
 
 single_shot         = cargar_sonido('Gun_shot.ogg')
-single_shot_playing = False
 single_shot.set_volume(0.5)
 
 shotgun = cargar_sonido('shotgun_echo.ogg')
-shotgun.set_volume(0.6)
+shotgun.set_volume(0.5)
 
 BGM_music    = cargar_sonido('Graveyard_Shift.ogg')
 zombie_death = cargar_sonido('Zombie_Killed.ogg')
@@ -120,7 +117,6 @@ sprites_list   = [zombie_sprite, zombie_sprite2]
 
 player_sprite = cargar_imagen('player.png')
 Gun           = cargar_imagen('Gun.png')
-
 
 # ---------------------------------------------------------------------------
 # Funciones de gameplay que dependen de assets

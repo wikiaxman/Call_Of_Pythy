@@ -14,7 +14,7 @@ pygame.init()
 
 from settings import *
 from utils import *
-from entities import Character, Enemy, Ammo
+from entities import * #Character, Enemy, Ammo, SFX
 
 # --- Display ---
 clock = pygame.time.Clock()
@@ -27,6 +27,17 @@ pygame.display.set_icon(zombie_sprite)
 enemy_pos = (WIDTH * 3 / 4, HEIGHT * 3 / 4)
 center  = [WIDTH // 2, HEIGHT // 2]
 
+# --- Sound effecs ---
+death = SFX(zombie_death, 1, 250)
+r_shot = SFX(auto_fire, 2, 10)
+s_shot = SFX(shotgun, 3, 50)
+p_shot = SFX(single_shot, 4, 0)
+channels = {"rifle":r_shot,
+            "shotgun":s_shot,
+            "pistol":p_shot}
+firing = {"rifle":False,
+          "shotgun":False,
+          "pistol":False}
 # --- Initial entities ---
 player = Character(center)
 enemies.append(Enemy(enemy_pos, size, starting_life, random_sprite()))
@@ -34,10 +45,11 @@ enemies.append(Enemy((random.randint(0, WIDTH), random.randint(0, HEIGHT)),
                      size, starting_life, random_sprite()))
 
 # --- Audio ---
-BGM_music.set_volume(0.4)
+BGM_music.set_volume(0.7)
 BGM_music.play(loops=-1)
 
-font = pygame.font.SysFont('comicsans', fontsize)
+font     = pygame.font.SysFont('lucidaconsole', fontsize2)
+hud_font = pygame.font.SysFont('lucidaconsole', fontsize)
 Gun.convert_alpha()
 
 # --- timestamps ---
@@ -47,7 +59,6 @@ frame = 0
 # =============================================================================
 # Main loop
 # =============================================================================
-# --- inactive bullets ---
 while not game_over:
     clock.tick(FPS)
     start = time.perf_counter_ns()
@@ -55,6 +66,7 @@ while not game_over:
     WIDTH  = WIN.get_width()
     #print(f"Last frame took {frame} miliseconds")
     WIN.fill(RED)
+    
     # --- Input handling ---
     keys = pygame.key.get_pressed()
 
@@ -75,8 +87,35 @@ while not game_over:
             y = random.randint(0, HEIGHT)
             enemies.append(Enemy([x,y], size, 
                                  starting_life, random_sprite()))
-
-    player.handle_input(keys, angle, angle_speed, frame, event)
+    
+    # --- Sound Handling ---
+    for weapon in firing.keys():
+        firing[weapon] = False
+    player.handle_input(keys, angle, 
+                        angle_speed, frame, 
+                        event, firing, active_bullets,
+                        )
+    if player.r_fire_rate >= 11:
+        channels["rifle"].delay = 50
+    if player.r_fire_rate <= 10:
+        channels["rifle"].delay = 10
+    if player.s_fire_rate >= 5:
+        channels["shotgun"].delay = 50
+    if player.s_fire_rate < 5:
+        channels["shotgun"].delay = 0
+    for weapon in firing.keys():
+        channels[weapon].update(frame)
+        if firing[weapon]:
+            channels[weapon].play(channels[weapon].soundtrack)
+        if weapon == "rifle":
+            channels[weapon].stop(100)
+        if weapon == "shotgun":
+            max_time = 200
+            if player.s_fire_rate >= 5:
+                max_time = 200
+            if player.s_fire_rate <= 4.9:
+                max_time = 1e3 / player.s_fire_rate
+            channels[weapon].stop(max_time)
     player.update(frame)
 
     # --- Rendering ---
@@ -84,10 +123,19 @@ while not game_over:
     Gun_copy = pygame.transform.rotate(Gun, -player.angle)
     WIN.blit(Gun_copy, (player.sight[0] - Gun_copy.get_width() / 2,
                     player.sight[1] - Gun_copy.get_height() / 2))
+    
     if enemies:
         for zombie in enemies:
             label  = font.render(str(zombie.life), True, YELLOW)
             zombie.draw(label)
+            speed = zombie.speed * (frame / 1e3)
+            if distance_trigger(player.position, 
+                                zombie.position, 
+                                200):
+                zombie.position = chase(player.position, 
+                                        zombie.position, 
+                                        speed)
+    zombie_killed = False
     if active_bullets:
         for bullet in active_bullets:
             bullet.draw()
@@ -107,7 +155,7 @@ while not game_over:
                 closest_zombie = enemies[closest_index]
                 if bullet.seeking and distance_trigger(closest_zombie.position, 
                                                            bullet.position, 
-                                                           150):
+                                                           6*size):
                     speed = bullet.speed * (frame / 1e3)
                     bullet.position = chase(closest_zombie.position, 
                                                 bullet.position, 
@@ -117,28 +165,30 @@ while not game_over:
                                             (closest_zombie.size + bullet.size)):
                             closest_zombie.life -= bullet.damage
                             present = bullet in active_bullets
-                            if present:
-                                active_bullets.remove(bullet)
                             if out_of_range(bullet.position, 
-                                            WIDTH, HEIGHT) and present:
+                                            WIDTH, HEIGHT) or present:
                                 active_bullets.remove(bullet)
                             if closest_zombie.life <= 0 and closest_zombie in enemies:
-                                enemies.remove(closest_zombie)         
+                                enemies.remove(closest_zombie)
+                                zombie_killed = True
                 else:
+                    speed = bullet.speed * (frame / 1e3)
                     bullet.position = move(bullet.position, 
-                                    bullet.speed * (frame / 1e3), 
+                                    speed, 
                                     bullet.angle)
                     if out_of_range(bullet.position, WIDTH, HEIGHT) and present:
                         active_bullets.remove(bullet)
+                    present = bullet in active_bullets
                     if distance_trigger(bullet.position, closest_zombie.position, (bullet.size + closest_zombie.size)):
                         closest_zombie.life -= bullet.damage
-                        present = bullet in active_bullets
                         if present:
                             active_bullets.remove(bullet)
                         if closest_zombie.life <= 0 and closest_zombie in enemies:
-                            enemies.remove(closest_zombie)   
-
-    # --- HUD ---
+                            enemies.remove(closest_zombie)
+                            zombie_killed = True
+    if zombie_killed:
+        death.play(zombie_death)
+        death.stop(death.length)
     txt2 = font.render(
         f"Last frame took {frame} miliseconds, there are {len(active_bullets)} on the screen",
         True, YELLOW)
@@ -154,18 +204,38 @@ while not game_over:
             f"Stay away!, distance to closest zombie is: {round(closest, 3)}", True, YELLOW)
         WIN.blit(txt1, (WIDTH // 2 - txt1.get_width() // 2,
                         HEIGHT // 2 - txt1.get_height() // 2))
+    # --- HUD ---
+    hud_surface = pygame.Surface((320, 150), pygame.SRCALPHA)
+    hud_surface.fill((0, 0, 0, 150))
+    WIN.blit(hud_surface, (0, 0))
 
+
+    hud_lines = [
+        f"FPS: {round(clock.get_fps())}",
+        f"Enemies: {len(enemies)}",
+        f"Fire Rates - Rifle: {player.r_fire_rate} | Shotgun: {round(player.s_fire_rate, 1)}",
+        f"Seeking (A): {'ON' if player.seeking else 'OFF'}",
+        f"Frame: {frame} miliseconds" ,
+        f"There are {len(active_bullets)} bullets on the screen",
+    ]
+    
+    for i, line in enumerate(hud_lines):
+        surf = hud_font.render(line, True, WHITE)
+        WIN.blit(surf, (10, 5 + i * 25))
+    
     # --- Timer resets ---
     pygame.display.flip()
     
     # --- Timer updates ---
     end = time.perf_counter_ns()
     frame = (end - start)/1e6
-
+    death.update(frame)
 active_bullets.clear()
 print(f"The run time was: {1e3/frame} frames per second")
 print(f"There were {len(enemies)} enemies in the screen before closing")
 for item in player.__dict__.items():
     print(item)
+for weapon in firing.items():
+    print(weapon)
 enemies.clear()
 pygame.quit()

@@ -8,7 +8,7 @@ import math
 import random
 from settings import *
 from utils import *
-
+pygame.init()
 
 class Character:
     """Player entity — handles position, rendering and sight line."""
@@ -18,6 +18,7 @@ class Character:
         self.angle = 0
         self.sight = rotate(self.position, self.angle, size * 2)
         self.speed = 300
+        self.g_timer = 0
         # --- Weapon Base Stats ---
         
         # --- Rifle Base Stats
@@ -31,7 +32,6 @@ class Character:
         self.shotgun_timer = 2e3 # miliseconds
         self.shotgun_delay = 1e3 / self.s_fire_rate # miliseconds
         self.shotgun_accuracy = 6 # drift degrees
-        self.g_timer = 0
         self.seeking = False
         
     def update(self, frametime):
@@ -41,13 +41,17 @@ class Character:
             self.shotgun_timer += frametime
         if self.g_timer <= 1e3:
             self.g_timer += frametime
+    
     def draw(self, surface, WIDTH, HEIGHT):
         direction = rotate(self.position, self.angle, math.hypot((WIDTH),(HEIGHT)))
         surface = pygame.display.get_surface()
         pygame.draw.circle(surface, SKIN_COLORS[2], self.position, radius=size)
         pygame.draw.line(surface, BLACK, self.position, direction, width=2)
         surface.blit(player_sprite, (self.position[0] - size, self.position[1] - size))    
-    def handle_input(self, pressed, angle, angle_speed, frame, event):
+    
+    def handle_input(self, pressed, angle, 
+                     angle_speed, frame, 
+                     event, weapons, active_bullets):
         # --- Rotation & Movement ---
         if pressed[pygame.K_LEFT] and not pressed[pygame.K_RIGHT]:
             self.angle -= angle_speed * (frame / 1_000)
@@ -69,46 +73,52 @@ class Character:
         # --- Shooting ---
         if pressed[pygame.K_a] and event.type == pygame.KEYUP:
             self.seeking = not self.seeking
-        if pressed[pygame.K_f] and self.rifle_timer >= self.rifle_delay:
-            if self.rifle_delay < 200:
-                if self.g_timer > 50:
-                    auto_fire.play(loops=0, maxtime=100)
-                    self.g_timer = 0
-            else:
-                single_shot.play(loops=0)
-
-            drift_rifle = self.angle + random.randint(-3*self.rifle_accuracy, 3*self.rifle_accuracy)
-            globals()["active_bullets"].append(Ammo(self.sight, drift_rifle, self.seeking, 
+            
+        if pressed[pygame.K_f] and self.rifle_timer >= self.rifle_delay and self.r_fire_rate > 5:
+            weapons["rifle"] = True
+            drift_rifle = self.angle + random.randint(-3*self.rifle_accuracy, 3*self.rifle_accuracy)#*random.random() 
+            active_bullets.append(Ammo(self.sight, drift_rifle, self.seeking, 
                                                     len(globals()["active_bullets"])))
             self.rifle_timer = 0
+        if pressed[pygame.K_f] and self.rifle_timer >= self.rifle_delay and self.r_fire_rate <= 5:
+            weapons["pistol"] = True
+            drift_rifle = self.angle + random.randint(-3*self.rifle_accuracy, 3*self.rifle_accuracy)#*random.random() 
+            active_bullets.append(Ammo(self.sight, drift_rifle, self.seeking, 
+                                                    len(globals()["active_bullets"])))
+            self.rifle_timer = 0
+                
 
         if pressed[pygame.K_s] and self.shotgun_timer >= self.shotgun_delay:
-            if self.shotgun_delay < 250:
-                if self.g_timer >= 50:
-                    shotgun.play(loops=0, maxtime=200)
-                    self.g_timer = 0
-            else:
-                shotgun.play(loops=0, maxtime=int(self.shotgun_delay))
+            weapons["shotgun"] = True
 
             for n in range(5):
                 drift_shotgun = self.angle + random.randint(-3*self.shotgun_accuracy, 3*self.shotgun_accuracy)
-                globals()["active_bullets"].append(Ammo(self.sight, drift_shotgun, self.seeking, 
-                                                        len(globals()["active_bullets"])))
+                active_bullets.append(Ammo(self.sight, drift_shotgun, self.seeking, 
+                                                        len(active_bullets)))
             self.shotgun_timer = 0
         
         # --- Fire rate control ---
-        if pressed[pygame.K_f] and pressed[pygame.K_PLUS]:
+        delay = 20
+        increase_r_fire_rate = pressed[pygame.K_f] and pressed[pygame.K_PLUS] and self.g_timer >= delay
+        decrease_r_fire_rate = pressed[pygame.K_f] and pressed[pygame.K_MINUS] and self.r_fire_rate > 1 and self.g_timer >= delay
+        increase_s_fire_rate = pressed[pygame.K_s] and pressed[pygame.K_PLUS] and self.g_timer >= delay
+        decrease_s_fire_rate = pressed[pygame.K_s] and pressed[pygame.K_MINUS]and self.s_fire_rate > 0.1 and self.g_timer >= delay
+        if increase_r_fire_rate:
             self.r_fire_rate += 1
             self.rifle_delay = 1e3 / self.r_fire_rate
-        if pressed[pygame.K_f] and pressed[pygame.K_MINUS] and self.r_fire_rate > 1:
+            self.g_timer = 0
+        if decrease_r_fire_rate:
             self.r_fire_rate -= 1
             self.rifle_delay = 1e3 / self.r_fire_rate
-        if pressed[pygame.K_s] and pressed[pygame.K_PLUS]:
+            self.g_timer = 0
+        if increase_s_fire_rate:
             self.s_fire_rate += 0.1
             self.shotgun_delay = 1e3 / self.s_fire_rate
-        if pressed[pygame.K_s] and pressed[pygame.K_MINUS] and self.s_fire_rate > 0.1:
+            self.g_timer = 0
+        if decrease_s_fire_rate:
             self.s_fire_rate -= 0.1
             self.shotgun_delay = 1e3 / self.s_fire_rate
+            self.g_timer = 0
             
         # --- Debug out of range positinos ---
         if self.position[0] > WIDTH:
@@ -154,3 +164,29 @@ class Ammo:
         WIN = pygame.display.get_surface()
         surface = pygame.display.get_surface()
         pygame.draw.circle(WIN, YELLOW, self.position, radius=self.size)
+
+class SFX:
+    def __init__(self, sound, index, delay):
+        self.timer = delay
+        self.playing = False
+        self.length = (sound.get_length() + 1) * 1000 # miliseconds
+        self.soundtrack = sound
+        self.delay = delay # miliseconds
+        self.channel = pygame.mixer.Channel(index)
+    def update(self, frame):
+        if self.timer <= self.length:
+            self.timer += frame
+    def play(self, audio):
+        if self.timer >= self.delay:
+            self.channel.play(audio)
+            self.timer = 0
+    def stop(self, max_time):
+        if max_time > 0 and self.timer >= max_time and self.channel.get_busy():
+            self.channel.stop()
+            self.timer = 0
+        elif max_time == 0 and self.channel.get_busy():
+            self.channel.stop()
+            
+
+        
+        
